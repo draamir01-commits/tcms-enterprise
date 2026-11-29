@@ -4548,6 +4548,82 @@ export function createOperationsRouter(): Router {
     }
   );
 
+  router.delete(
+    '/certificates/:id',
+    requireAuth,
+    requirePermission('certificates', 'delete'),
+    async (req: AuthedRequest, res) => {
+      try {
+        const tenantId = req.tenantId!;
+        const strictTenant = Boolean(req.strictTenantQuery);
+        const id = String(req.params.id);
+        const cert = await fsGetDoc<Certificate>('certificates', id, req.idToken!);
+        if (!cert) {
+          res.status(404).json({ error: 'Certificate not found' });
+          return;
+        }
+        if (!assertRecordTenant(cert, tenantId, !strictTenant)) {
+          res.status(403).json({ error: 'Forbidden' });
+          return;
+        }
+        await fsDeleteDoc('certificates', id, req.idToken!);
+        if (cert.pdfFileId) {
+          await deletePrivateFile(cert.pdfFileId, req.idToken!, tenantId).catch(() => {});
+        }
+        await writeAuditLog(
+          req.user!,
+          'DELETE_CERTIFICATE',
+          'certificates',
+          id,
+          `Deleted certificate: ${cert.certificateNumber}`,
+          req.idToken!,
+          tenantId
+        );
+        res.json({ ok: true });
+      } catch (err) {
+        res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+      }
+    }
+  );
+
+  router.delete(
+    '/training-cards/:id',
+    requireAuth,
+    requirePermission('training_cards', 'delete'),
+    async (req: AuthedRequest, res) => {
+      try {
+        const tenantId = req.tenantId!;
+        const strictTenant = Boolean(req.strictTenantQuery);
+        const id = String(req.params.id);
+        const card = await fsGetDoc<TrainingCard>('trainingCards', id, req.idToken!);
+        if (!card) {
+          res.status(404).json({ error: 'Training card not found' });
+          return;
+        }
+        if (!assertRecordTenant(card, tenantId, !strictTenant)) {
+          res.status(403).json({ error: 'Forbidden' });
+          return;
+        }
+        await fsDeleteDoc('trainingCards', id, req.idToken!);
+        if (card.pdfFileId) {
+          await deletePrivateFile(card.pdfFileId, req.idToken!, tenantId).catch(() => {});
+        }
+        await writeAuditLog(
+          req.user!,
+          'DELETE_TRAINING_CARD',
+          'trainingCards',
+          id,
+          `Deleted training card: ${card.cardSerialNumber}`,
+          req.idToken!,
+          tenantId
+        );
+        res.json({ ok: true });
+      } catch (err) {
+        res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+      }
+    }
+  );
+
   router.post(
     '/certificates/:id/reissue',
     requireAuth,

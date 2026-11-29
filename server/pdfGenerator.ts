@@ -172,7 +172,10 @@ function buildVisualFontRuns(
   forceArabic?: boolean
 ): VisualRun[] {
   if (!rawLine) return [];
-  const line = containsArabic(rawLine) || forceArabic ? ArabicShaper.ArabicShaper.convertArabic(rawLine) : rawLine;
+  const line =
+    containsArabic(rawLine) || forceArabic
+      ? [...ArabicShaper.ArabicShaper.convertArabic(rawLine)].reverse().join('')
+      : rawLine;
   const latFontName = bold ? meta.latinBoldName : meta.latinRegName;
   const arFontName = bold ? meta.arabicBoldName : meta.arabicRegName;
   const latFace = meta.faces[latFontName];

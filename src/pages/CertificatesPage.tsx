@@ -12,6 +12,7 @@ import {
   Printer,
   Layers,
   XCircle,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch, downloadProtectedFile, fetchBinaryPost } from '../lib/api';
 import { auth } from '../firebase';
@@ -97,6 +98,23 @@ export function CertificatesPage() {
   const [revokeTarget, setRevokeTarget] = useState<Certificate | null>(null);
   const [revokeReason, setRevokeReason] = useState('');
   const [reissueTarget, setReissueTarget] = useState<Certificate | null>(null);
+  const [deleteCertTarget, setDeleteCertTarget] = useState<Certificate | null>(null);
+  const [deletingCert, setDeletingCert] = useState(false);
+
+  const handleDeleteCertificate = async () => {
+    if (!deleteCertTarget) return;
+    setDeletingCert(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/certificates/${deleteCertTarget.id}`, { method: 'DELETE' });
+      setDeleteCertTarget(null);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeletingCert(false);
+    }
+  };
 
   const [shareOpen, setShareOpen] = useState<{
     cert: Certificate;
@@ -808,6 +826,16 @@ export function CertificatesPage() {
                               </button>
                             </>
                           )}
+                          {canIssueManage && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteCertTarget(cert)}
+                              title="Delete Certificate"
+                              className="p-1.5 text-red-600 hover:text-red-800 rounded hover:bg-red-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1042,6 +1070,20 @@ export function CertificatesPage() {
         confirmLabel="Reissue Certificate"
         onConfirm={() => void handleReissueConfirm()}
         onCancel={() => setReissueTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteCertTarget)}
+        title="Delete Certificate"
+        message={
+          deleteCertTarget
+            ? `Are you sure you want to delete certificate ${deleteCertTarget.certificateNumber} for ${deleteCertTarget.snapshot.candidateNameEn}? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel={deletingCert ? 'Deleting...' : 'Delete Certificate'}
+        danger={true}
+        onConfirm={() => void handleDeleteCertificate()}
+        onCancel={() => setDeleteCertTarget(null)}
       />
 
       <Modal

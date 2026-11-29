@@ -11,6 +11,7 @@ import {
   Printer,
   Plus,
   Layers,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch, downloadProtectedFile, fetchBinaryPost } from '../lib/api';
 import { auth } from '../firebase';
@@ -26,6 +27,7 @@ import type {
   TrainingCard,
 } from '../types/tcms';
 import {
+  ConfirmDialog,
   EmptyState,
   ErrorAlert,
   Modal,
@@ -93,6 +95,23 @@ export function TrainingCardsPage() {
   const [sending, setSending] = useState(false);
   const [manualWhatsappUrl, setManualWhatsappUrl] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteCardTarget, setDeleteCardTarget] = useState<TrainingCard | null>(null);
+  const [deletingCard, setDeletingCard] = useState(false);
+
+  const handleDeleteCard = async () => {
+    if (!deleteCardTarget) return;
+    setDeletingCard(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/training-cards/${deleteCardTarget.id}`, { method: 'DELETE' });
+      setDeleteCardTarget(null);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeletingCard(false);
+    }
+  };
 
   const canManage = isTenantAdminRole(profile?.role);
   const canSendComms =
@@ -629,6 +648,16 @@ export function TrainingCardsPage() {
                           <RefreshCw className={`w-3.5 h-3.5 ${busyId === card.id ? 'animate-spin' : ''}`} />
                         </button>
                       )}
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteCardTarget(card)}
+                          title="Delete Training Card"
+                          className="p-1.5 text-red-600 hover:text-red-800 rounded hover:bg-red-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -933,6 +962,20 @@ export function TrainingCardsPage() {
           </form>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteCardTarget)}
+        title="Delete Training Card"
+        message={
+          deleteCardTarget
+            ? `Are you sure you want to delete training card ${deleteCardTarget.cardSerialNumber} for ${deleteCardTarget.snapshot.candidateNameEn}? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel={deletingCard ? 'Deleting...' : 'Delete Card'}
+        danger={true}
+        onConfirm={() => void handleDeleteCard()}
+        onCancel={() => setDeleteCardTarget(null)}
+      />
     </div>
   );
 }
